@@ -773,10 +773,10 @@
     <!-- Top Bar with Mode Tabs & Cross-Tool Bridge -->
     <header class="top-bar">
       <div class="tab-group" role="tablist">
-        <button class="tab-btn active" id="tabCalc" role="tab" aria-selected="true">
+        <button class="tab-btn active" id="tabCalc" role="tab" aria-selected="true" aria-controls="panelCalc">
           <span>∑</span> Scientific Calculator
         </button>
-        <button class="tab-btn" id="tabConv" role="tab" aria-selected="false">
+        <button class="tab-btn" id="tabConv" role="tab" aria-selected="false" aria-controls="panelConv">
           <span>⇄</span> Unit Converter
         </button>
       </div>
@@ -786,7 +786,7 @@
     </header>
 
     <!-- ==================== SCIENTIFIC CALCULATOR PANEL ==================== -->
-    <main class="panel active" id="panelCalc">
+    <main class="panel active" id="panelCalc" role="tabpanel" aria-labelledby="tabCalc">
       <div class="calc-toolbar">
         <div class="angle-toggle" role="group" aria-label="Angle mode">
           <button class="angle-btn active" id="btnDeg" data-mode="DEG">DEG</button>
@@ -809,9 +809,9 @@
           <span id="angleIndicator">MODE: DEG</span>
           <span id="ansIndicator">ANS = 0</span>
         </div>
-        <div class="expr-line" id="exprDisplay"></div>
+          <div class="expr-line" id="exprDisplay" aria-label="Current expression"></div>
         <div class="result-row">
-          <div class="result-line" id="resultDisplay">0</div>
+          <div class="result-line" id="resultDisplay" aria-live="polite" aria-label="Calculator result">0</div>
         </div>
       </div>
 
@@ -891,7 +891,7 @@
     </main>
 
     <!-- ==================== UNIT CONVERTER PANEL ==================== -->
-    <section class="panel" id="panelConv">
+    <section class="panel" id="panelConv" role="tabpanel" aria-labelledby="tabConv">
       <div class="category-bar" role="tablist" aria-label="Conversion category">
         <button class="cat-btn active" data-category="length">📏 LENGTH</button>
         <button class="cat-btn" data-category="weight">⚖️ WEIGHT</button>
@@ -910,6 +910,8 @@
             step="any"
             class="unit-input"
             id="fromInput"
+            inputmode="decimal"
+            autocomplete="off"
             value="1"
             aria-label="From value"
           />
@@ -932,6 +934,8 @@
             step="any"
             class="unit-input"
             id="toInput"
+            inputmode="decimal"
+            autocomplete="off"
             aria-label="To value"
           />
           <select class="unit-select" id="toSelect" aria-label="To unit"></select>
@@ -941,7 +945,7 @@
       <!-- Live Formula Readout -->
       <div class="formula-banner">
         <span class="formula-tag">Formula</span>
-        <span class="formula-text" id="formulaReadout">1 m = 100 cm</span>
+        <span class="formula-text" id="formulaReadout" aria-live="polite">1 m = 100 cm</span>
       </div>
 
       <!-- All Units Overview Grid -->
@@ -1961,3 +1965,4 @@
   </script>
 </body>
 </html>
+
