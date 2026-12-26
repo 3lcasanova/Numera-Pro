@@ -1,8 +1,8 @@
-# Scientific Calculator & Unit Converter
+# Numera Pro
 
 A fast, dark-themed scientific calculator and unit converter in one web page. No install, no build step.
 
-**Live app:** https://3lcasanova.github.io/scientific-calculator-converter/
+**Live app:** https://3lcasanova.github.io/Numera-Pro/
 
 ## Features
 
