@@ -1,7 +1,7 @@
 # Codemagic workflows for Numera Pro
 # - web-tests: runs the calculator & unit converter jsdom tests
 # - numera-pro-ios: generates NumeraPro.xcodeproj via XcodeGen, signs with Apple cloud signing
-#   through the casa_asc App Store Connect key (no local distribution certificate or
+#   through the casa_admin App Store Connect key (casa_asc is not allowed to use cloud-managed distribution certificates; no local distribution certificate or
 #   CERTIFICATE_PRIVATE_KEY_B64 needed; the casa_live group is not configured on this app),
 #   builds & uploads to TestFlight
 
@@ -23,7 +23,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
-      app_store_connect: casa_asc
+      app_store_connect: casa_admin
     environment:
       node: 20
       xcode: latest
@@ -39,7 +39,7 @@ workflows:
           sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$NUM\"/" project.yml
           swift ios/scripts/generate_app_icon.swift
           xcodegen generate
-      - name: Archive and export IPA (Apple cloud signing through casa_asc)
+      - name: Archive and export IPA (Apple cloud signing through casa_admin)
         script: |
           set -e
           python3 - <<'PYEOF'
