@@ -1,0 +1,37 @@
+name: NumeraPro
+
+options:
+  bundleIdPrefix: app.rork
+  createIntermediateGroups: true
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "10"
+    DEVELOPMENT_TEAM: WRPJR8BTHV
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+targets:
+  NumeraPro:
+    type: application
+    platform: iOS
+    sources:
+      - path: ios/App
+        excludes:
+          - Info.plist
+      - path: index.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: NumeraPro
+        PRODUCT_BUNDLE_IDENTIFIER: app.rork.1zrz3vn17703yqk6bfr45
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: ios/App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_EMIT_LOC_STRINGS: YES
+    scheme:
+      testTargets: []
