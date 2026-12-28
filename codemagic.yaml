@@ -1,33 +1,9 @@
 # Codemagic workflows for Numera Pro
 # - web-tests: runs the calculator & unit converter jsdom tests
-# - numera-pro-ios: generates NumeraPro.xcodeproj via XcodeGen, signs with casa_asc, builds & uploads to TestFlight
-
-definitions:
-  signing_script: &signing_script
-    name: Set up code signing (creates certificate and profile through the Apple key)
-    script: |
-      keychain initialize
-      KEY_FILE="$HOME/casa_cert_key.pem"
-      echo "Key variables seen by this build: B64 length=${#CERTIFICATE_PRIVATE_KEY_B64}, PEM length=${#CERTIFICATE_PRIVATE_KEY}"
-      if [ -n "$CERTIFICATE_PRIVATE_KEY_B64" ]; then
-        printf '%s' "$CERTIFICATE_PRIVATE_KEY_B64" | tr -d ' \r\n\t' | openssl base64 -d -A > "$KEY_FILE" 2>/dev/null || true
-      elif [ -n "$CERTIFICATE_PRIVATE_KEY" ]; then
-        B64=$(printf '%s' "$CERTIFICATE_PRIVATE_KEY" | sed -e 's/-----BEGIN RSA PRIVATE KEY-----//' -e 's/-----END RSA PRIVATE KEY-----//' | tr -d ' \r\n\t')
-        { echo "-----BEGIN RSA PRIVATE KEY-----"; printf '%s' "$B64" | fold -w 64; echo; echo "-----END RSA PRIVATE KEY-----"; } > "$KEY_FILE"
-      fi
-      if [ ! -s "$KEY_FILE" ] || ! openssl rsa -in "$KEY_FILE" -check -noout >/dev/null 2>&1; then
-        echo "CERTIFICATE_PRIVATE_KEY is missing or damaged: generating a temporary key for this build."
-        rm -f "$KEY_FILE" "$KEY_FILE.pub"
-        ssh-keygen -t rsa -b 2048 -m PEM -f "$KEY_FILE" -N "" -q
-      fi
-      for BID in $BUNDLE_IDS; do
-        app-store-connect fetch-signing-files "$BID" --platform "$APPLE_PLATFORM" --type "$PROFILE_TYPE" --create --certificate-key "@file:$KEY_FILE"
-      done
-      keychain add-certificates
-      xcode-project use-profiles
-      security find-identity -v -p codesigning
-      COUNT=$(security find-identity -v -p codesigning | grep -c "Distribution" || true)
-      if [ "$COUNT" -lt 1 ]; then echo "ERROR: no Distribution certificate installed."; exit 1; fi
+# - numera-pro-ios: generates NumeraPro.xcodeproj via XcodeGen, signs with Apple cloud signing
+#   through the casa_asc App Store Connect key (no local distribution certificate or
+#   CERTIFICATE_PRIVATE_KEY_B64 needed; the casa_live group is not configured on this app),
+#   builds & uploads to TestFlight
 
 workflows:
   web-tests:
@@ -51,12 +27,6 @@ workflows:
     environment:
       node: 20
       xcode: latest
-      groups:
-        - casa_live
-      vars:
-        APPLE_PLATFORM: IOS
-        PROFILE_TYPE: IOS_APP_STORE
-        BUNDLE_IDS: "app.rork.1zrz3vn17703yqk6bfr45"
     scripts:
       - name: Run web calculator tests
         script: |
@@ -69,10 +39,39 @@ workflows:
           sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$NUM\"/" project.yml
           swift ios/scripts/generate_app_icon.swift
           xcodegen generate
-      - *signing_script
-      - name: Build the IPA
+      - name: Archive and export IPA (Apple cloud signing through casa_asc)
         script: |
-          xcode-project build-ipa --project "NumeraPro.xcodeproj" --scheme "NumeraPro"
+          set -e
+          python3 - <<'PYEOF'
+          import os, re, textwrap
+          raw = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].strip()
+          path = raw[6:] if raw.startswith("@file:") else raw
+          if path.startswith("/") and os.path.isfile(path):
+              raw = open(path).read()
+          body = re.sub(r"-----[A-Z ]+-----|\s+", "", raw.replace("\\n", "\n"))
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(body, 64)) + "\n-----END PRIVATE KEY-----\n"
+          open(os.path.expanduser("~/AuthKey.p8"), "w").write(pem)
+          PYEOF
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>WRPJR8BTHV</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>export</string>
+          </dict></plist>
+          PLIST
+          xcodebuild archive -project "NumeraPro.xcodeproj" -scheme "NumeraPro" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/app.xcarchive \
+            DEVELOPMENT_TEAM=WRPJR8BTHV CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > archive.log 2>&1 \
+            || { grep -E "error:" archive.log | sort -u | head -40; tail -60 archive.log; exit 1; }
+          xcodebuild -exportArchive -archivePath build/app.xcarchive -exportPath build/ios/ipa \
+            -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/AuthKey.p8" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          ls -lh build/ios/ipa
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
